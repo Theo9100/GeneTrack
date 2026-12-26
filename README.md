@@ -3,7 +3,7 @@
 Application web (PWA) de gestion d'un troupeau de Blonde d'Aquitaine. Gratuite, sans serveur : **les données restent dans le navigateur de chaque appareil** (IndexedDB) et fonctionnent hors ligne. Cahier des charges : [`docs/CAHIER_DES_CHARGES.md`](docs/CAHIER_DES_CHARGES.md).
 
 ## Fonctions de la V1
-Animaux (fiche, recherche, arbre généalogique cliquable : grands-parents, parents, produits), saillies/IA avec alerte de consanguinité, diagnostics, vêlages (création automatique du veau lié à ses parents), chaleurs observées et prévues (cycle de 21 jours), soins avec délais d'attente et rappels, ventes/sorties (une ou plusieurs bêtes à la fois), tableau de bord et alertes, export/import JSON, export CSV, export calendrier `.ics`, mot de passe unique.
+Animaux (fiche, recherche, arbre généalogique cliquable : grands-parents, parents, produits), saillies/IA avec alerte de consanguinité, diagnostics, vêlages (création automatique du veau lié à ses parents), chaleurs observées et prévues (cycle de 21 jours), soins avec délais d'attente et rappels, ventes/sorties (une ou plusieurs bêtes à la fois), tableau de bord et alertes, export/import JSON, export CSV, export calendrier `.ics`. L'app s'ouvre directement, sans mot de passe : la connexion au compte n'est demandée qu'une fois par appareil.
 
 Ajouts : filtres avancés des animaux ; base officielle des médicaments bovins (posologies, temps d'attente, calcul de dose indicatif) ; **registre des traitements** imprimable / PDF (Réglages) ; **bilan de reproduction** par campagne avec vaches à surveiller (Reproduction → Bilan).
 
@@ -23,7 +23,7 @@ Le service worker (mode hors ligne et installation) exige HTTPS. Publiez le doss
 Seul le code est publié ; vos données ne quittent jamais l'appareil.
 
 ## Sauvegardes et PC ↔ téléphone
-Chaque appareil a sa propre base. Réglages → *Exporter une sauvegarde* produit un `.json` ; *Importer* en mode **Fusionner** garde la fiche la plus récente (les suppressions ne sont pas propagées) ou **Remplacer tout**. L'app rappelle de sauvegarder après 14 jours.
+Chaque appareil a sa propre base. Réglages → *Sauvegarder* produit un `.json` ; *Restaurer* propose de **Fusionner** (garde la fiche la plus récente ; les suppressions ne sont pas propagées) ou de **Tout remplacer**. Après 14 jours sans sauvegarde, un point rouge apparaît sur le bouton des réglages.
 
 ## Synchronisation entre appareils (gratuit)
 Sans configuration, chaque appareil garde ses propres données. Pour que téléphone, PC et autres appareils partagent le même troupeau en temps réel, l'app utilise **Firebase** (offre gratuite *Spark*, sans carte bancaire ; largement suffisante pour quelques centaines d'animaux). L'app reste utilisable hors ligne : les saisies partent dès le retour du réseau.

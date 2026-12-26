@@ -1,50 +1,47 @@
 import { useState } from 'preact/hooks'
-import { db, save } from '../db'
+import { save } from '../db'
 import type { Animal, Data, Mouvement, Statut, TypeMouvement } from '../types'
-import { Plus } from 'lucide-preact'
-import { AnimalPicker, Badge, Card, DateChip, DeleteBtn, Empty, Form, Page, go, remove, type FieldDef, type Values } from '../ui'
+import { Glyph } from '../icons'
+import { AnimalField, Empty, Form, Group, Page, Row, Supprimer, Tag, go, jour, nameOf, remove, type FieldDef, type Values } from '../ui'
 import { planMouvement } from '../remove'
-import { formatDate, isoToday, label } from '../logic'
+import { isoToday, label } from '../logic'
 
-export const MVT_LABEL: Record<TypeMouvement, string> = { entree: 'Entrée', vente: 'Vente', mort: 'Mort', reforme: 'Réforme' }
+export const MVT_LABEL: Record<TypeMouvement, string> = { vente: 'Vente', entree: 'Entrée', reforme: 'Réforme', mort: 'Mort' }
 const STATUT_APRES: Partial<Record<TypeMouvement, Statut>> = { vente: 'vendu', mort: 'mort', reforme: 'reforme' }
+const euros = (n: number) => `${n.toLocaleString('fr-FR')} €`
 
 export function ListeMouvements({ data }: { data: Data }) {
   const byId = new Map(data.animals.map((a) => [a.id, a]))
   const rows = [...data.mouvements].sort((a, b) => b.date.localeCompare(a.date))
-  const total = data.mouvements.filter((m) => m.type === 'vente' && m.date.slice(0, 4) === isoToday().slice(0, 4))
-  const ca = total.reduce((s, m) => s + (m.prix ?? 0), 0)
+  const an = isoToday().slice(0, 4)
+  const ventes = rows.filter((m) => m.type === 'vente' && m.date.startsWith(an))
+  const ca = ventes.reduce((s, m) => s + (m.prix ?? 0), 0)
   return (
-    <Page title="Mouvements" sub="Ventes, entrées, morts et réformes" actions={<a class="btn primary small" href="#/mouvements/new"><Plus size={16} />Mouvement</a>}>
-      {total.length > 0 && (
-        <Card>
-          <div class="stats" style="grid-template-columns:1fr 1fr">
-            <div><b>{total.length}</b><span>Vente{total.length > 1 ? 's' : ''} cette année</span></div>
-            <div><b>{ca > 0 ? ca.toLocaleString('fr-FR') + ' €' : '—'}</b><span>Chiffre d'affaires</span></div>
-          </div>
-        </Card>
+    <Page title="Ventes">
+      {ventes.length > 0 && (
+        <div class="tuiles">
+          <div><b>{ventes.length}</b>vendu{ventes.length > 1 ? 's' : ''} en {an}</div>
+          {ca > 0 && <div><b>{euros(ca)}</b>{euros(Math.round(ca / ventes.filter((m) => m.prix).length))} en moyenne</div>}
+        </div>
       )}
-      <Card>
+      <Group>
         {rows.length ? (
           <ul class="list">
-            {rows.map((m) => (
-              <li key={m.id}>
-                <DateChip iso={m.date} />
-                <a class="item" href={`#/mouvements/${m.id}`}>
-                  <b>{label(byId.get(m.animalId))}</b>
-                  <small>
-                    {m.acheteur}{m.poids ? ` · ${m.poids} kg` : ''}{m.prix ? ` · ${m.prix.toLocaleString('fr-FR')} €` : ''}
-                  </small>
-                </a>
-                <Badge tone={m.type === 'entree' ? '' : m.type === 'vente' ? 'grey' : 'bad'}>{MVT_LABEL[m.type]}</Badge>
-                <DeleteBtn onDelete={() => remove(planMouvement(data, m))} />
-              </li>
-            ))}
+            {rows.map((m) => {
+              const a = byId.get(m.animalId)
+              return (
+                <Row key={m.id} href={`/mouvements/${m.id}`} lead={<Glyph k={m.type === 'vente' ? 'vente' : m.type === 'entree' ? 'entree' : 'sortie'} />}
+                  title={<>{nameOf(a)} <Tag a={a} size="sm" /></>}
+                  sub={[m.type !== 'vente' && MVT_LABEL[m.type], m.acheteur, m.poids && `${m.poids} kg`, jour(m.date)].filter(Boolean).join(' · ')}
+                  trail={m.prix ? <b class="prix">{euros(m.prix)}</b> : null}
+                  onDelete={() => remove(planMouvement(data, m))} />
+              )
+            })}
           </ul>
         ) : (
-          <Empty>Aucun mouvement enregistré.</Empty>
+          <Empty>Aucun mouvement</Empty>
         )}
-      </Card>
+      </Group>
     </Page>
   )
 }
@@ -56,15 +53,12 @@ export function FormMouvement({ data, id, animal }: { data: Data; id?: string; a
   const [sel, setSel] = useState<string[]>(animal ? [animal] : [])
   if (id && !cur) return <Page title="Introuvable" back="/mouvements"><Empty>Mouvement introuvable.</Empty></Page>
   const fields: FieldDef[] = [
-    {
-      name: 'type', label: 'Type', type: 'select',
-      options: (Object.keys(MVT_LABEL) as TypeMouvement[]).map((value) => ({ value, label: MVT_LABEL[value] })),
-    },
+    ...(cur ? [] : [{ name: 'type', label: 'Type', type: 'segment', options: (Object.keys(MVT_LABEL) as TypeMouvement[]).map((value) => ({ value, label: MVT_LABEL[value] })) } as FieldDef]),
     { name: 'date', label: 'Date', type: 'date', required: true },
-    { name: 'acheteur', label: 'Acheteur / négociant / origine', show: (v) => v.type === 'vente' || v.type === 'reforme' || v.type === 'entree' },
-    { name: 'poids', label: 'Poids (kg)', type: 'number', show: (v) => v.type === 'vente' || v.type === 'reforme' },
-    { name: 'prix', label: cur ? 'Prix (€)' : 'Prix par animal (€)', type: 'number', show: (v) => v.type === 'vente' || v.type === 'reforme' || v.type === 'entree' },
-    { name: 'notes', label: 'Notes', type: 'textarea' },
+    { name: 'acheteur', label: cur?.type === 'entree' ? 'Origine' : 'Négociant', show: (v) => v.type !== 'mort', sep: true },
+    { name: 'poids', label: 'Poids', type: 'number', unit: 'kg', show: (v) => v.type === 'vente' || v.type === 'reforme' },
+    { name: 'prix', label: sel.length > 1 ? 'Prix par animal' : 'Prix', type: 'number', unit: '€', show: (v) => v.type !== 'mort' },
+    { name: 'notes', label: 'Notes', type: 'textarea', sep: true },
   ]
   const initial: Values = cur
     ? { type: cur.type, date: cur.date, acheteur: cur.acheteur, poids: cur.poids === null ? '' : String(cur.poids), prix: cur.prix === null ? '' : String(cur.prix), notes: cur.notes }
@@ -88,7 +82,7 @@ export function FormMouvement({ data, id, animal }: { data: Data; id?: string; a
       if (a && STATUT_APRES[cur.type] && a.statut === STATUT_APRES[cur.type]) await save<Animal>('animals', { ...a, dateSortie: date })
       return go('/mouvements')
     }
-    if (!sel.length) throw new Error('Sélectionnez au moins un animal.')
+    if (!sel.length) throw new Error('Choisissez au moins un animal.')
     for (const aid of sel) {
       await save<Mouvement>('mouvements', { ...common, animalId: aid })
       const a = data.animals.find((x) => x.id === aid)
@@ -98,25 +92,15 @@ export function FormMouvement({ data, id, animal }: { data: Data; id?: string; a
   }
 
   return (
-    <Page title={cur ? 'Modifier le mouvement' : 'Nouveau mouvement'} back="/mouvements">
-      <Card>
-        <Form fields={fields} initial={initial} onSubmit={onSubmit}>
-          {cur ? (
-            <small>Animal : {label(data.animals.find((a) => a.id === cur.animalId))}</small>
-          ) : (
-            <label>
-              <span>Animaux concernés *</span>
-              <AnimalPicker animals={data.animals.filter((a) => a.statut === 'present')} selected={sel} onChange={setSel} />
-              <small>Pour une vente de plusieurs animaux, cochez-les tous : un mouvement est créé pour chacun avec le même acheteur, la même date et le même prix.</small>
-            </label>
-          )}
-          {cur && (
-            <button type="button" class="danger" onClick={() => remove(planMouvement(data, cur), () => go('/mouvements'))}>
-              Supprimer ce mouvement{STATUT_APRES[cur.type] ? ' (l’animal redevient présent)' : ''}
-            </button>
-          )}
+    <Page title={cur ? MVT_LABEL[cur.type] : 'Mouvement'} sub={cur && label(data.animals.find((a) => a.id === cur.animalId))} back="/mouvements">
+        <Form
+          fields={fields}
+          initial={initial}
+          onSubmit={onSubmit}
+          before={cur ? undefined : <AnimalField titre="Animaux" animals={data.animals.filter((a) => a.statut === 'present')} selected={sel} onChange={setSel} multi auto />}
+        >
+          {cur && <Supprimer onClick={() => remove(planMouvement(data, cur), () => go('/mouvements'))} />}
         </Form>
-      </Card>
     </Page>
   )
 }

@@ -1,8 +1,7 @@
 import { useState } from 'preact/hooks'
-import { ChevronRight, TriangleAlert } from 'lucide-preact'
 import type { Data } from '../types'
-import { Card, Empty, Page, Tag, go, nameOf } from '../ui'
-import { aSurveiller, anneesBilan, bilan, IVV_LONG, type Bilan } from '../bilan'
+import { Empty, Group, Page, Row, Tag, go, nameOf } from '../ui'
+import { aSurveiller, anneesBilan, bilan, type Bilan } from '../bilan'
 import { isoToday } from '../logic'
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
@@ -89,83 +88,48 @@ export function BilanRepro({ data, annee: annee0 }: { data: Data; annee?: string
   const b = bilan(data, annee)
   const surv = aSurveiller(data, today)
 
+  const s = (n: number) => (n > 1 ? 's' : '')
   return (
-    <Page title="Bilan de reproduction" sub={`Campagne ${annee} · vêlages du 1er janvier au 31 décembre`} back="/repro">
-      <div class="chips">
+    <Page title="Bilan" back="/repro">
+      <div class="pills">
         {annees.map((y) => (
-          <button key={y} type="button" class={'btn small' + (y === annee ? ' primary' : '')} onClick={() => go(`/repro/bilan?annee=${y}`)}>
-            {y}
-          </button>
+          <button key={y} type="button" aria-pressed={y === annee} onClick={() => go(`/repro/bilan?annee=${y}`)}>{y}</button>
         ))}
       </div>
 
-      <Card title="Vêlages">
-        {b.velages ? (
-          <div class="kpis">
-            <Kpi value={nf(b.velages)} label={`vêlage${b.velages > 1 ? 's' : ''}`} sub={`${b.femelles} femelle${b.femelles > 1 ? 's' : ''} · ${b.males} mâle${b.males > 1 ? 's' : ''}`} />
-            <Kpi value={pct(b.mortNes, b.velages)} label="de mort-nés" sub={`${b.mortNes} sur ${b.velages}`} />
-            <Kpi value={pct(b.difficiles, b.velages)} label="de vêlages difficiles" sub={`${b.difficiles} dont ${b.cesariennes} césarienne${b.cesariennes > 1 ? 's' : ''}`} />
-            <Kpi value={b.poidsMoyen === null ? '—' : `${nf(b.poidsMoyen, 1)} kg`} label="poids moyen à la naissance" />
-          </div>
-        ) : (
-          <Empty>Aucun vêlage enregistré en {annee}.</Empty>
-        )}
-      </Card>
-
-      <Card title="Fertilité">
-        <div class="kpis">
-          <Kpi
-            value={b.ivvMoyen === null ? '—' : `${nf(b.ivvMoyen)} j`}
-            label="intervalle vêlage-vêlage moyen"
-            sub={b.ivvN ? `sur ${b.ivvN} vache${b.ivvN > 1 ? 's' : ''} · ${b.ivvLongs} au-delà de ${IVV_LONG} j · objectif ≈ 365-380 j` : 'il faut deux vêlages par vache'}
-          />
-          <Kpi
-            value={b.tauxGestation === null ? '—' : `${nf(b.tauxGestation)} %`}
-            label="de saillies/IA fécondantes"
-            sub={b.saillies ? `${b.pleines} pleine${b.pleines > 1 ? 's' : ''} sur ${b.diagnostiquees} résultat${b.diagnostiquees > 1 ? 's' : ''} connu${b.diagnostiquees > 1 ? 's' : ''} (${b.saillies} saillies/IA)` : `aucune saillie/IA en ${annee}`}
-          />
-          <Kpi
-            value={b.agePremierVelage === null ? '—' : `${nf(b.agePremierVelage)} mois`}
-            label="âge moyen au 1er vêlage"
-            sub={b.primipares ? `${b.primipares} primipare${b.primipares > 1 ? 's' : ''}` : 'aucune primipare'}
-          />
-        </div>
-      </Card>
-
-      {b.velages > 0 && (
-        <Card title={`Vêlages par mois en ${annee}`}>
-          <VelagesParMois b={b} />
-        </Card>
+      {b.velages ? (
+        <>
+          <Group>
+            <div class="kpis">
+              <Kpi value={nf(b.velages)} label={`vêlage${s(b.velages)}`} sub={`${b.femelles} ♀ · ${b.males} ♂`} />
+              <Kpi value={b.poidsMoyen === null ? '—' : `${nf(b.poidsMoyen, 1)} kg`} label="à la naissance" />
+              <Kpi value={pct(b.difficiles, b.velages)} label="difficiles" sub={b.cesariennes ? `${b.cesariennes} césarienne${s(b.cesariennes)}` : undefined} />
+              <Kpi value={pct(b.mortNes, b.velages)} label="mort-nés" sub={b.mortNes ? `${b.mortNes} sur ${b.velages}` : undefined} />
+            </div>
+          </Group>
+          <Group title="Par mois"><VelagesParMois b={b} /></Group>
+        </>
+      ) : (
+        <Group><Empty>Aucun vêlage en {annee}</Empty></Group>
       )}
 
-      <Card title="Vaches à surveiller" count={surv.length}>
-        {surv.length ? (
+      <Group title="Fertilité">
+        <div class="kpis">
+          <Kpi value={b.ivvMoyen === null ? '—' : `${nf(b.ivvMoyen)} j`} label="entre deux vêlages" sub="Objectif 365–380 j" />
+          <Kpi value={b.tauxGestation === null ? '—' : `${nf(b.tauxGestation)} %`} label="de réussite" sub={b.diagnostiquees ? `${b.pleines} sur ${b.diagnostiquees} saillie${s(b.diagnostiquees)}` : undefined} />
+          <Kpi value={b.agePremierVelage === null ? '—' : `${nf(b.agePremierVelage)} mois`} label="au 1er vêlage" />
+        </div>
+      </Group>
+
+      {surv.length > 0 && (
+        <Group title="À surveiller" count={surv.length}>
           <ul class="list">
             {surv.map(({ a, raisons }) => (
-              <li key={a.id}>
-                <Tag a={a} />
-                <a class="item wrap" href={`#/animaux/${a.id}`}>
-                  <b>{nameOf(a) || 'Sans nom'}</b>
-                  {raisons.map((r) => (
-                    <small key={r}>
-                      <TriangleAlert size={12} /> {r}
-                    </small>
-                  ))}
-                </a>
-                <ChevronRight size={18} class="chev" />
-              </li>
+              <Row key={a.id} class="long" href={`/animaux/${a.id}`} lead={<Tag a={a} />} title={nameOf(a)} sub={raisons.join(' · ')} />
             ))}
           </ul>
-        ) : (
-          <Empty>Aucune vache ne cumule de signal d'alerte.</Empty>
-        )}
-        <p style="margin:12px 0 0">
-          <small>
-            Signalées si : intervalle vêlage-vêlage &gt; 420 j, 2 diagnostics « vide » en 2 ans, 2 vêlages difficiles, 2 mort-nés, plus de 18 mois sans vêlage
-            hors gestation, ou 12 ans et plus. C'est une aide à la décision, pas un verdict.
-          </small>
-        </p>
-      </Card>
+        </Group>
+      )}
     </Page>
   )
 }

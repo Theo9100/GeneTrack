@@ -1,106 +1,105 @@
 import { useEffect, useState } from 'preact/hooks'
-import { Baby, CalendarHeart, ChevronRight, Flame, Plus, Save, Settings, Syringe, Truck } from 'lucide-preact'
+import { Cloud, CloudOff, RefreshCw, Settings } from 'lucide-preact'
+import { useSyncStatus, SYNC_LABEL } from '../cloud'
+import { cloudEnabled } from '../config'
 import { getSetting } from '../db'
 import type { Data } from '../types'
-import { Badge, Card, DateChip, Empty, Page } from '../ui'
-import { SyncBadge } from '../syncbadge'
-import { agenda, calvedSet, categorie, diffDays, isoToday, type AlerteKind, type Categorie } from '../logic'
+import { Glyph, KIND } from '../icons'
+import { Meadow, PALETTES, moment } from '../meadow'
+import { Group, Page, Reste, Round, Row, Tag, jour, nameOf } from '../ui'
+import { addDays, agenda, calvedSet, categorie, isoToday, type Alerte, type Categorie } from '../logic'
 
-const SECTIONS: { kind: AlerteKind; titre: string; vide: string }[] = [
-  { kind: 'velage', titre: 'Vêlages à venir', vide: 'Aucun vêlage prévu dans les 90 jours.' },
-  { kind: 'chaleur', titre: 'Chaleurs à surveiller', vide: 'Aucune chaleur prévue dans les 30 jours.' },
-  { kind: 'diag', titre: 'Diagnostics de gestation', vide: 'Aucun diagnostic à faire prochainement.' },
-  { kind: 'rappel', titre: 'Rappels de santé', vide: 'Aucun rappel dans les 30 jours.' },
-  { kind: 'attente', titre: "Délais d'attente en cours", vide: "Aucun délai d'attente en cours." },
+const CATS: [Categorie, string, string][] = [
+  ['vache', 'Vache', 'Vaches'],
+  ['genisse', 'Génisse', 'Génisses'],
+  ['veau', 'Veau', 'Veaux'],
+  ['taureau', 'Taureau', 'Taureaux'],
 ]
-const STAT_LABEL: Record<Categorie, [string, string]> = {
-  vache: ['Vache', 'Vaches'],
-  genisse: ['Génisse', 'Génisses'],
-  veau: ['Veau', 'Veaux'],
-  taureau: ['Taureau', 'Taureaux'],
-}
 
 export function Accueil({ data }: { data: Data }) {
   const today = isoToday()
-  const [lastBackup, setLast] = useState<number | null | undefined>(undefined)
+  const sync = useSyncStatus()
+  const [last, setLast] = useState<number | null>()
   useEffect(() => {
     getSetting<number | null>('lastBackup', null).then(setLast)
   }, [data])
+  // La barre d'état du téléphone prend la couleur du ciel.
+  useEffect(() => {
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')]
+    const avant = metas.map((m) => m.content)
+    metas.forEach((m) => (m.content = PALETTES[moment()].ciel[0]))
+    return () => metas.forEach((m, i) => (m.content = avant[i]))
+  }, [])
+  const byId = new Map(data.animals.map((a) => [a.id, a]))
   const present = data.animals.filter((a) => a.statut === 'present')
   const calved = calvedSet(data.animals, data.velages)
   const counts: Record<Categorie, number> = { vache: 0, genisse: 0, veau: 0, taureau: 0 }
   present.forEach((a) => counts[categorie(a, today, calved)]++)
+  const sauvegarder = data.animals.length > 0 && last !== undefined && (!last || Date.now() - last > 14 * 864e5)
+
   const alertes = agenda(data, today)
-  const joursBackup = lastBackup ? Math.floor((Date.now() - lastBackup) / 864e5) : null
-  const besoinBackup = data.animals.length > 0 && lastBackup !== undefined && (joursBackup === null || joursBackup >= 14)
-  const d = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-  const jour = d.charAt(0).toUpperCase() + d.slice(1)
+  const semaine = addDays(today, 7)
+  const groupes: [string, Alerte[]][] = [
+    ['En retard', alertes.filter((a) => a.date < today)],
+    ['Cette semaine', alertes.filter((a) => a.date >= today && a.date <= semaine)],
+    ['Plus tard', alertes.filter((a) => a.date > semaine)],
+  ]
+  const ligne = (a: Alerte) => {
+    const produit = a.kind === 'rappel' || a.kind === 'attente' ? data.soins.find((s) => a.uid.endsWith(s.id))?.produit : ''
+    const seul = a.animalIds.length === 1 ? byId.get(a.animalIds[0]) : undefined
+    const n = a.animalIds.length
+    return (
+      <Row
+        key={a.uid}
+        href={a.lien}
+        lead={<Glyph k={a.kind} />}
+        title={seul ? <>{nameOf(seul)} <Tag a={seul} size="sm" /></> : `${n} animaux`}
+        sub={[a.kind === 'attente' ? 'Fin d’attente' : KIND[a.kind].nom, produit, jour(a.date)].filter(Boolean).join(' · ')}
+        trail={<Reste today={today} date={a.date} retard={a.kind !== 'chaleur'} />}
+      />
+    )
+  }
+  const Nuage = sync.state === 'synced' ? Cloud : sync.state === 'error' ? CloudOff : RefreshCw
 
   return (
     <Page
       title="Troupeau"
-      sub={`${jour} · ${present.length} ${present.length > 1 ? 'animaux présents' : 'animal présent'}`}
-      actions={<><SyncBadge /><a class="btn icon-btn" href="#/reglages" aria-label="Réglages" title="Réglages"><Settings size={18} /></a></>}
+      actions={
+        <>
+          {cloudEnabled && <Round href="/reglages" label={`Synchronisation : ${SYNC_LABEL[sync.state]}`} tone={'sync ' + sync.state}><Nuage size={21} /></Round>}
+          <Round href="/reglages" label="Réglages" badge={sauvegarder}><Settings size={21} /></Round>
+        </>
+      }
+      hero={
+        <header class="hero">
+          <Meadow />
+          <div class="hero-txt">
+            <p>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <h1><b>{present.length}</b> {present.length > 1 ? 'bêtes' : 'bête'}</h1>
+          </div>
+          <div class="cats glass">
+            {CATS.map(([c, un, des]) => (
+              <a key={c} href={`#/animaux?cat=${c}`}>
+                <b>{counts[c]}</b>
+                {counts[c] > 1 ? des : un}
+              </a>
+            ))}
+          </div>
+        </header>
+      }
     >
-      {besoinBackup && (
-        <a class="banner" href="#/reglages">
-          <Save size={18} />
-          <span>{joursBackup === null ? "Aucune sauvegarde n'a encore été faite." : `Dernière sauvegarde il y a ${joursBackup} jours.`} Exportez vos données.</span>
-        </a>
-      )}
-      <Card>
-        <div class="stats">
-          {(Object.keys(counts) as Categorie[]).map((c) => (
-            <div key={c}>
-              <b>{counts[c]}</b>
-              <span>{STAT_LABEL[c][counts[c] > 1 ? 1 : 0]}</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-      <div class="chips">
-        <a class="btn small" href="#/animaux/new"><Plus size={16} />Animal</a>
-        <a class="btn small" href="#/velages/new"><Baby size={16} />Vêlage</a>
-        <a class="btn small" href="#/chaleurs/new"><Flame size={16} />Chaleurs</a>
-        <a class="btn small" href="#/repro/new"><CalendarHeart size={16} />Saillie / IA</a>
-        <a class="btn small" href="#/sante/new"><Syringe size={16} />Soin</a>
-        <a class="btn small" href="#/mouvements/new"><Truck size={16} />Vente</a>
+      <div class="nappe">
+        {!data.animals.length ? (
+          <div class="vide">
+            <Glyph k="animal" size={64} />
+            <a class="cta" href="#/animaux/new">Ajouter un animal</a>
+          </div>
+        ) : alertes.length ? (
+          groupes.map(([titre, l]) => l.length > 0 && <Group key={titre} title={titre}><ul class="list">{l.map(ligne)}</ul></Group>)
+        ) : (
+          <div class="vide">Rien à prévoir</div>
+        )}
       </div>
-      {!data.animals.length && (
-        <Card title="Bienvenue">
-          <p>Commencez par enregistrer vos animaux : les mères d'abord, puis leurs descendants, pour que la généalogie se construise. Tout reste sur cet appareil.</p>
-          <a class="btn primary" href="#/animaux/new"><Plus size={16} />Ajouter un animal</a>
-        </Card>
-      )}
-      {SECTIONS.map(({ kind, titre, vide }) => {
-        const l = alertes.filter((a) => a.kind === kind)
-        return (
-          <Card key={kind} title={titre} count={l.length}>
-            {l.length ? (
-              <ul class="list">
-                {l.map((a) => {
-                  const j = diffDays(today, a.date)
-                  return (
-                    <li key={a.uid}>
-                      <DateChip iso={a.date} tone={a.retard ? 'late' : j <= 7 ? 'soon' : ''} />
-                      <a class="item" href={'#' + a.lien}>
-                        <b>{a.titre.replace(/^[^:]+: /, '')}</b>
-                        <small>{a.detail}</small>
-                      </a>
-                      <span class="trail">
-                        <Badge tone={a.retard ? 'bad' : j <= 7 ? 'warn' : 'grey'}>{j === 0 ? "Aujourd'hui" : j > 0 ? `J-${j}` : `+${-j} j`}</Badge>
-                        <ChevronRight size={18} class="chev" />
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <Empty>{vide}</Empty>
-            )}
-          </Card>
-        )
-      })}
     </Page>
   )
 }

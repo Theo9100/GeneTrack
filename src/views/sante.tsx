@@ -1,108 +1,92 @@
 import { useState } from 'preact/hooks'
-import { db, save } from '../db'
+import { Check, Search } from 'lucide-preact'
+import { save } from '../db'
 import type { Data, Soin, TypeSoin } from '../types'
-import { Plus, Pill } from 'lucide-preact'
-import { AnimalPicker, Badge, Card, DateChip, DeleteBtn, Empty, Form, Page, go, remove, type FieldDef, type Values } from '../ui'
+import { Glyph, type Kind } from '../icons'
+import { AnimalField, Badge, Empty, Form, Group, Page, Reste, Row, Supprimer, go, jour, nameOf, remove, type FieldDef, type Values } from '../ui'
 import { planSimple } from '../remove'
-import { addDays, formatDate, isoToday, label, withdrawalEnd } from '../logic'
+import { diffDays, isoToday, withdrawalEnd } from '../logic'
 
 const TYPES: { value: TypeSoin; label: string }[] = [
   { value: 'vaccin', label: 'Vaccin' },
   { value: 'vermifuge', label: 'Vermifuge' },
-  { value: 'antibiotique', label: 'Antibiotique / traitement' },
+  { value: 'antibiotique', label: 'Traitement' },
   { value: 'autre', label: 'Autre' },
 ]
+const kind = (t: TypeSoin): Kind => (t === 'vaccin' || t === 'vermifuge' ? t : 'soin')
 
 export function ListeSoins({ data }: { data: Data }) {
   const byId = new Map(data.animals.map((a) => [a.id, a]))
   const today = isoToday()
   const rappels = data.soins.filter((s) => s.rappelDate && !s.rappelFait).sort((a, b) => a.rappelDate.localeCompare(b.rappelDate))
   const rows = [...data.soins].sort((a, b) => b.date.localeCompare(a.date))
-  const who = (s: Soin) => {
-    const n = s.animalIds.map((i) => label(byId.get(i)))
-    return n.length > 4 ? `${n.slice(0, 4).join(', ')} +${n.length - 4}` : n.join(', ')
-  }
+  const qui = (s: Soin) => (s.animalIds.length === 1 ? nameOf(byId.get(s.animalIds[0])) : `${s.animalIds.length} animaux`)
+  const titre = (s: Soin) => s.produit || TYPE_NOM[s.type]
   return (
-    <Page title="Santé" sub={`${data.soins.length} soin${data.soins.length > 1 ? 's' : ''} enregistré${data.soins.length > 1 ? 's' : ''}`} actions={<a class="btn primary small" href="#/sante/new"><Plus size={16} />Soin</a>}>
-      <div class="chips">
-        <a class="btn small" href="#/medicaments"><Pill size={16} />Médicaments : posologies et temps d'attente</a>
-      </div>
+    <Page title="Santé">
+      <a class="search faux" href="#/medicaments"><Search size={18} />Posologie d’un médicament</a>
       {rappels.length > 0 && (
-        <Card title="Rappels à faire" count={rappels.length}>
+        <Group title="Rappels">
           <ul class="list">
             {rappels.map((s) => (
-              <li key={s.id}>
-                <DateChip iso={s.rappelDate} tone={s.rappelDate < today ? 'late' : ''} />
-                <a class="item" href={`#/sante/${s.id}`}>
-                  <b style="text-transform:capitalize">{s.type}</b>{s.produit && ` · ${s.produit}`}
-                  <small>{who(s)}</small>
-                </a>
-                <button class="small" onClick={() => save<Soin>('soins', { ...s, rappelFait: true })}>Fait</button>
-              </li>
+              <Row key={s.id} href={`/sante/${s.id}`} lead={<Glyph k="rappel" />} title={titre(s)} sub={`${qui(s)} · ${jour(s.rappelDate)}`}
+                trail={<Reste today={today} date={s.rappelDate} />}
+                after={<button type="button" class="mini" onClick={() => save<Soin>('soins', { ...s, rappelFait: true })} aria-label={`Rappel ${titre(s)} fait`} title="Marquer comme fait"><Check size={20} /></button>} />
             ))}
           </ul>
-        </Card>
+        </Group>
       )}
-      <Card title="Historique des soins">
+      <Group title={rows.length ? 'Soins' : undefined}>
         {rows.length ? (
           <ul class="list">
             {rows.map((s) => {
               const fin = withdrawalEnd(s.date, s.delaiJours)
               return (
-                <li key={s.id}>
-                  <DateChip iso={s.date} />
-                  <a class="item" href={`#/sante/${s.id}`}>
-                    <b style="text-transform:capitalize">{s.type}</b>{s.produit && ` · ${s.produit}`}
-                    <small>{who(s)}{fin && ` · attente jusqu'au ${formatDate(fin)}`}</small>
-                  </a>
-                  {fin >= today && <Badge tone="warn">Délai</Badge>}
-                  <DeleteBtn onDelete={() => remove(planSimple('soins', s, 'Soin'))} />
-                </li>
+                <Row key={s.id} href={`/sante/${s.id}`} lead={<Glyph k={kind(s.type)} />} title={titre(s)} sub={qui(s)}
+                  trail={<>{fin >= today && fin && <Badge tone="warn">Attente {diffDays(today, fin)} j</Badge>}<time>{jour(s.date)}</time></>}
+                  onDelete={() => remove(planSimple('soins', s, 'Soin'))} />
               )
             })}
           </ul>
         ) : (
-          <Empty>Aucun soin enregistré.</Empty>
+          <Empty>Aucun soin</Empty>
         )}
-      </Card>
+      </Group>
     </Page>
   )
 }
+const TYPE_NOM: Record<TypeSoin, string> = { vaccin: 'Vaccin', vermifuge: 'Vermifuge', antibiotique: 'Traitement', autre: 'Soin' }
 
 export function FormSoin({ data, id, animal, produit, delai: delai0 }: { data: Data; id?: string; animal?: string; produit?: string; delai?: string }) {
   const cur = id ? data.soins.find((s) => s.id === id) : undefined
   const [sel, setSel] = useState<string[]>(cur ? cur.animalIds : animal ? [animal] : [])
-  const [delai, setDelai] = useState('')
   const [nomProduit, setNomProduit] = useState(cur?.produit ?? produit ?? '')
   if (id && !cur) return <Page title="Introuvable" back="/sante"><Empty>Soin introuvable.</Empty></Page>
   const pool = data.animals.filter((a) => a.statut === 'present' || cur?.animalIds.includes(a.id))
   const fields: FieldDef[] = [
     { name: 'date', label: 'Date', type: 'date', required: true },
-    { name: 'type', label: 'Type', type: 'select', options: TYPES },
-    { name: 'produit', label: 'Produit', placeholder: 'ex. Bovilis BVD' },
+    { name: 'type', label: 'Type', type: 'segment', options: TYPES, sep: true },
+    { name: 'produit', label: 'Produit', placeholder: 'Nom' },
     { name: 'dose', label: 'Dose', placeholder: 'ex. 2 ml' },
-    { name: 'veterinaire', label: 'Vétérinaire prescripteur', placeholder: 'facultatif — pour le registre' },
-    { name: 'ordonnance', label: "N° ou date de l'ordonnance", placeholder: 'facultatif — pour le registre' },
-    { name: 'delaiJours', label: "Délai d'attente viande (jours)", type: 'number', hint: "0 si aucun. Vérifiez l'ordonnance ou la notice." },
-    { name: 'rappelDate', label: 'Date du rappel', type: 'date', hint: 'Laissez vide s’il n’y a pas de rappel.' },
-    { name: 'rappelFait', label: 'Rappel effectué', type: 'checkbox', show: (v) => !!v.rappelDate },
+    { name: 'delaiJours', label: 'Attente viande', type: 'number', unit: 'j' },
+    { name: 'rappelDate', label: 'Rappel', type: 'date', sep: true },
+    { name: 'rappelFait', label: 'Rappel fait', type: 'checkbox', show: (v) => !!v.rappelDate },
+    { name: 'veterinaire', label: 'Vétérinaire', placeholder: 'Facultatif', sep: true },
+    { name: 'ordonnance', label: 'Ordonnance', placeholder: 'N° ou date' },
     { name: 'notes', label: 'Notes', type: 'textarea' },
   ]
   const initial: Values = cur
     ? { date: cur.date, type: cur.type, produit: cur.produit, dose: cur.dose, veterinaire: cur.veterinaire ?? '', ordonnance: cur.ordonnance ?? '', delaiJours: String(cur.delaiJours), rappelDate: cur.rappelDate, rappelFait: cur.rappelFait, notes: cur.notes }
     : { date: isoToday(), type: 'vaccin', produit: produit ?? '', dose: '', veterinaire: '', ordonnance: '', delaiJours: delai0 ?? '0', rappelDate: '', rappelFait: false, notes: '' }
   return (
-    <Page title={cur ? 'Modifier le soin' : 'Nouveau soin'} back="/sante">
-      <Card>
+    <Page title="Soin" back="/sante">
         <Form
+          before={<AnimalField titre="Animaux" animals={pool} selected={sel} onChange={setSel} multi auto />}
           fields={fields}
           initial={initial}
-          onChange={(v) => {
-            setDelai(String(v.delaiJours))
-            setNomProduit(String(v.produit))
-          }}
+          onChange={(v) => setNomProduit(String(v.produit))}
           onSubmit={async (v) => {
-            if (!sel.length) throw new Error('Sélectionnez au moins un animal.')
+            if (!sel.length) throw new Error('Choisissez au moins un animal.')
             const delaiJours = Math.max(0, Math.round(Number(String(v.delaiJours).replace(',', '.')) || 0))
             await save<Soin>('soins', {
               ...(cur ?? {}), animalIds: sel, date: String(v.date), type: v.type as TypeSoin, produit: String(v.produit).trim(), dose: String(v.dose).trim(),
@@ -112,21 +96,12 @@ export function FormSoin({ data, id, animal, produit, delai: delai0 }: { data: D
             go('/sante')
           }}
         >
-          <a class="btn small" href={`#/medicaments${nomProduit.trim() ? '?q=' + encodeURIComponent(nomProduit.trim()) : ''}`}>
-            <Pill size={16} />
-            {nomProduit.trim() ? `Posologie de « ${nomProduit.trim()} »` : 'Chercher une posologie'}
+          <a class="lien-bloc" href={`#/medicaments${nomProduit.trim() ? '?q=' + encodeURIComponent(nomProduit.trim()) : ''}`}>
+            <Glyph k="medicament" size={30} />Posologie{nomProduit.trim() && ` · ${nomProduit.trim()}`}
           </a>
-          {produit && delai0 && <small>Délai d'attente viande pré-rempli d'après le RCP officiel ({delai0} j) : vérifiez-le avec l'ordonnance.</small>}
-          <label>
-            <span>Animaux concernés *</span>
-            <AnimalPicker animals={pool} selected={sel} onChange={setSel} />
-          </label>
-          {Number(delai) > 0 && <small>Délai d'attente calculé à partir de la date du soin ({formatDate(addDays(isoToday(), Number(delai)))} si fait aujourd'hui).</small>}
-          {cur && (
-            <button type="button" class="danger" onClick={() => remove(planSimple('soins', cur, 'Soin'), () => go('/sante'))}>Supprimer ce soin</button>
-          )}
+          {produit && delai0 && <p class="note">Attente de {delai0} j selon la notice officielle. L’ordonnance prime.</p>}
+          {cur && <Supprimer onClick={() => remove(planSimple('soins', cur, 'Soin'), () => go('/sante'))} />}
         </Form>
-      </Card>
     </Page>
   )
 }

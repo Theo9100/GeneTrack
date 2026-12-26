@@ -18,11 +18,11 @@ export function Registre({ data, du, au }: { data: Data; du: string; au: string 
 
   return (
     <main class="registre">
-      <div class="no-print row" style="margin:16px 0">
-        <a class="btn small" href="#/reglages"><ChevronLeft size={16} />Retour</a>
-        <button class="primary" onClick={() => window.print()}><Printer size={17} />Imprimer / enregistrer en PDF</button>
+      <div class="bar no-print">
+        <a class="round glass back" href="#/reglages/registre" aria-label="Retour"><ChevronLeft size={24} /></a>
+        <span />
+        <div class="actions"><button type="button" class="round glass" onClick={() => window.print()} aria-label="Imprimer ou enregistrer en PDF" title="Imprimer / PDF"><Printer size={20} /></button></div>
       </div>
-      <p class="no-print"><small>Sur iPhone : Imprimer, puis écartez l'aperçu avec deux doigts (ou « Enregistrer dans Fichiers ») pour obtenir le PDF.</small></p>
 
       <header class="reg-head">
         <div>

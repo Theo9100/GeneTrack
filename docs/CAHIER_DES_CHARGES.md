@@ -4,7 +4,7 @@ Application web de gestion d'un troupeau de Blonde d'Aquitaine (~100 animaux), 1
 
 ## 1. Contexte
 - Éleveur allaitant, ~100 animaux, vente 100 % au négociant (broutards / réformes).
-- Utilisateurs : l'éleveur + son père (occasionnel). Un seul mot de passe.
+- Utilisateurs : l'éleveur + son père (occasionnel). Un seul compte.
 - Aucun outil existant, aucune reprise de données : saisie 100 % manuelle.
 - Usage : PC au bureau, iPhone / Android à l'étable. Réseau 4G/Wi-Fi presque partout, mais le mode hors ligne est apprécié.
 - Pas d'organisme de sélection, pas de format réglementaire imposé : outil de gestion interne.
@@ -49,7 +49,7 @@ Le stockage étant local et sans serveur, **l'envoi d'e-mails n'est pas possible
 - **Aucun serveur, aucune base distante.** Les données restent dans le navigateur de chaque appareil (**IndexedDB**, plus robuste que localStorage, limité à ~5 Mo).
 - Code statique (HTML/JS) servi gratuitement par un hébergeur de fichiers (ex. GitHub Pages) ; il est nécessaire de l'ouvrir une fois en HTTPS pour installer la PWA. Les données ne quittent jamais l'appareil.
 - Stack : TypeScript, Vite, Preact, Dexie (IndexedDB), Vitest. Interface en français, mobile d'abord (gros boutons, saisie à une main).
-- Mot de passe unique : verrouillage de l'application (haché PBKDF2). C'est un verrou d'accès, pas un chiffrement des données.
+- Pas de mot de passe à l'ouverture (retiré en décembre 2026) : le verrouillage du téléphone protège l'accès. Le compte n'est demandé qu'une fois par appareil, pour la synchronisation.
 
 ## 4. Sauvegarde et synchronisation PC ↔ téléphone
 - Chaque appareil a **sa propre base**. Il n'y a pas de synchronisation automatique.
@@ -62,7 +62,7 @@ Le stockage étant local et sans serveur, **l'envoi d'e-mails n'est pas possible
 Synchronisation multi-appareils, e-mails automatiques, import de fichiers existants, scan de boucles, comptes multiples, calcul d'index génétiques officiels, pesées, parcelles, finances.
 
 ## 6. Plan de livraison
-1. Socle : PWA, base locale, verrou par mot de passe, export/import.
+1. Socle : PWA, base locale, export/import.
 2. Fiche animal + recherche + généalogie.
 3. Reproduction, vêlages, mouvements.
 4. Santé, tableau de bord, export `.ics`.

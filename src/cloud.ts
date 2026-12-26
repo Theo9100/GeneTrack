@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { cloudEnabled } from './config'
-import { db } from './db'
+import { db, setSetting } from './db'
 import { createSync, type SyncStatus } from './sync'
 
 let status: SyncStatus = { state: cloudEnabled ? 'connecting' : 'off' }
@@ -23,13 +23,16 @@ export function useSyncStatus(): SyncStatus {
 const fb = () => import('./firebase')
 let stop: (() => void) | null = null
 
-/** Démarre la synchronisation si un compte est connecté sur cet appareil. */
-export async function startCloud() {
+/** Démarre la synchronisation. Renvoie false si aucun compte n'est connecté sur cet appareil. */
+export async function startCloud(): Promise<boolean | void> {
   if (!cloudEnabled || stop) return
   try {
     const m = await fb()
     const user = await m.currentUser()
-    if (!user) return setStatus({ state: 'error', error: 'Non connecté.' })
+    if (!user) {
+      setStatus({ state: 'error', error: 'Non connecté.' })
+      return false
+    }
     setStatus({ email: user.email ?? '' })
     stop = createSync(db, m.remoteFor(user.uid), setStatus)
   } catch (e) {
@@ -37,9 +40,6 @@ export async function startCloud() {
   }
 }
 
-export async function cloudUser() {
-  return cloudEnabled ? (await fb()).currentUser() : null
-}
 export async function cloudLogin(email: string, password: string, create: boolean) {
   return (await fb()).login(email, password, create)
 }
@@ -50,5 +50,14 @@ export async function cloudLogout() {
   stop?.()
   stop = null
   await (await fb()).logout()
+  await setSetting('syncEmail', '')
   setStatus({ state: 'error', error: 'Déconnecté.', email: '' })
 }
+
+export const SYNC_LABEL = {
+  off: 'Désactivée',
+  connecting: 'Connexion…',
+  synced: 'À jour',
+  pending: 'En attente de réseau',
+  error: 'Erreur',
+} as const

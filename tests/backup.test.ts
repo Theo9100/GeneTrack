@@ -2,7 +2,6 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, save, useTestDb, loadAll } from '../src/db'
 import { exportData, importData, parseBackup } from '../src/backup'
-import { hasPassword, setPassword, verifyPassword } from '../src/auth'
 import type { Animal } from '../src/types'
 
 let n = 0
@@ -36,15 +35,5 @@ describe('sauvegarde', () => {
     expect(() => parseBackup('pas du json')).toThrow()
     expect(() => parseBackup('{"app":"autre"}')).toThrow()
     expect(() => parseBackup(JSON.stringify({ app: 'genetrack', version: 1, animals: [] }))).toThrow(/incomplète/)
-  })
-})
-
-describe('mot de passe', () => {
-  it('vérifie le mot de passe', async () => {
-    expect(await hasPassword()).toBe(false)
-    await setPassword('secret1')
-    expect(await hasPassword()).toBe(true)
-    expect(await verifyPassword('secret1')).toBe(true)
-    expect(await verifyPassword('autre')).toBe(false)
   })
 })

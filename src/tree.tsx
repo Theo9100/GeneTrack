@@ -138,22 +138,15 @@ export function FamilyTree({ animals, id, selfRole }: { animals: Animal[]; id: s
       {kids.length > MAX_INLINE && (
         <div class="offspring">
           {kids.map((k) => (
-            <a key={k.id} href={`#/animaux/${k.id}`} class={k.statut !== 'present' ? 'gone' : ''}>
+            <a key={k.id} href={`#/animaux/${k.id}`} class={k.sexe + (k.statut !== 'present' ? ' gone' : '')}>
               <span class="tag sm">{shortId(k)}</span>
               <span>
-                <span class={'sex ' + k.sexe} />
                 {k.nom || k.naissance.slice(0, 4)}
               </span>
             </a>
           ))}
         </div>
       )}
-      <div class="tree-legend">
-        <span><span class="sex F" />Femelle</span>
-        <span><span class="sex M" />Mâle</span>
-        <span>{kids.length ? `${kids.length} produit${kids.length > 1 ? 's' : ''}` : 'Aucun produit'}</span>
-        <span>Estompé : sorti du troupeau</span>
-      </div>
     </div>
   )
 }
