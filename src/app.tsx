@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Heart, House, Plus, Settings, Syringe, Truck } from 'lucide-preact'
 import { cloudEnabled } from './config'
 import { startCloud, useSyncStatus } from './cloud'
 import { db, getSetting } from './db'
 import { useLens } from './glass'
 import { Cow, Glyph, type Kind } from './icons'
+import { BANDES, creeLentille } from './lentille'
 import { Login } from './login'
 import { Sheet, Toaster, go, useData, useRoute } from './ui'
 import { Accueil } from './views/accueil'
@@ -127,64 +128,62 @@ const AJOUTS: { k: Kind; to: string; nom: string }[] = [
   { k: 'animal', to: '/animaux/new', nom: 'Animal' },
 ]
 
-/** Barre d'onglets en verre. On peut toucher un onglet, ou faire glisser la bulle dessus. */
+/** Onglets, en liens (rangée normale) ou en simple décor (copies vues à travers la lentille). */
+const Onglets = ({ active, copie }: { active: string; copie?: boolean }) => (
+  <>
+    {TABS.map(({ to, Icon, text, key }) =>
+      copie ? (
+        <span key={key} class="tab"><Icon size={24} strokeWidth={2.4} /><span>{text}</span></span>
+      ) : (
+        <a key={key} href={'#' + to} draggable={false} class={'tab' + (active === key ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
+          <Icon size={24} strokeWidth={2.1} />
+          <span>{text}</span>
+        </a>
+      ),
+    )}
+  </>
+)
+
+/** Barre d'onglets en verre. On peut toucher un onglet, ou faire glisser la goutte dessus (voir lentille.ts). */
 function TabBar({ active, cachee }: { active: string; cachee: boolean }) {
   const sync = useSyncStatus()
   const [menu, setMenu] = useState(false)
-  const [drag, setDrag] = useState<number | null>(null) // position de la bulle, en onglets
   const barre = useLens<HTMLDivElement>()
   const plus = useLens<HTMLButtonElement>(20, 60)
-  const debut = useRef<{ x: number; id: number } | null>(null)
-  const glisse = useRef(false)
+  const rangee = useRef<HTMLDivElement>(null)
+  const base = useRef<HTMLDivElement>(null)
+  const lentille = useRef<HTMLDivElement>(null)
+  const moteur = useRef<ReturnType<typeof creeLentille> | null>(null)
   const i = TABS.findIndex((t) => t.key === active)
-  const horizontal = () => matchMedia('(max-width: 959px)').matches
-  const position = (x: number) => {
-    const r = barre.ref.current!.getBoundingClientRect()
-    return Math.min(TABS.length - 1, Math.max(0, ((x - r.left - 4) / (r.width - 8)) * TABS.length - 0.5))
-  }
-  const fin = (e: PointerEvent, valide: boolean) => {
-    if (glisse.current && valide) go(TABS[Math.round(position(e.clientX))].to)
-    debut.current = null
-    setDrag(null)
-    // le clic qui suit le relâcher ne doit pas ouvrir un autre onglet
-    setTimeout(() => (glisse.current = false))
-  }
+  useLayoutEffect(() => {
+    const l = lentille.current!
+    const m = creeLentille(
+      { capsule: barre.ref.current!, rangee: rangee.current!, base: base.current!, lentille: l, copies: [...l.querySelectorAll<HTMLElement>('.copie')], fond: l.querySelector('.fond')!, lisere: l.querySelector('.lisere')! },
+      TABS.length,
+      (n) => go(TABS[n].to),
+    )
+    moteur.current = m
+    return () => m.detruit()
+  }, [])
+  useLayoutEffect(() => moteur.current?.va(i), [i])
   return (
     <nav class={'tabs' + (cachee ? ' cachee' : '')} aria-label="Navigation">
       {barre.filtre}
       {plus.filtre}
-      <div
-        ref={barre.ref}
-        class={'capsule glass' + (drag !== null ? ' glisse' : '')}
-        style={{ '--i': String(drag ?? Math.max(i, 0)), '--n': String(TABS.length) }}
-        onPointerDown={(e) => {
-          if (horizontal() && e.button === 0) debut.current = { x: e.clientX, id: e.pointerId }
-        }}
-        onPointerMove={(e) => {
-          if (!debut.current) return
-          if (!glisse.current && Math.abs(e.clientX - debut.current.x) > 8) {
-            glisse.current = true
-            barre.ref.current!.setPointerCapture(debut.current.id)
-          }
-          if (glisse.current) setDrag(position(e.clientX))
-        }}
-        onPointerUp={(e) => fin(e, true)}
-        onPointerCancel={(e) => fin(e, false)}
-        onClickCapture={(e) => {
-          if (glisse.current) {
-            e.preventDefault()
-            e.stopPropagation()
-          }
-        }}
-      >
+      <div ref={barre.ref} class="capsule glass">
         <a class="brand" href="#/"><img src="icon-192.png" alt="" /><b>GeneTrack</b></a>
-        <i class={'bulle' + (i < 0 && drag === null ? ' vide' : '')} />
-        {TABS.map(({ to, Icon, text, key }, n) => (
-          <a key={key} href={'#' + to} draggable={false} class={'tab' + ((drag === null ? active === key : Math.round(drag) === n) ? ' on' : '')} aria-current={active === key ? 'page' : undefined}>
-            <Icon size={24} strokeWidth={2.1} />
-            <span>{text}</span>
-          </a>
-        ))}
+        <div ref={rangee} class="rangee">
+          <div ref={base} class="onglets"><Onglets active={active} /></div>
+          <div ref={lentille} class="lentille" aria-hidden="true">
+            <div class="goutte">
+              <i class="fond" />
+              {Array.from({ length: BANDES }, (_, k) => (
+                <div key={k} class="bande"><div class="copie"><Onglets active={active} copie /></div></div>
+              ))}
+              <i class="lisere" />
+            </div>
+          </div>
+        </div>
         <a class={'tab cote' + (active === 'reglages' ? ' on' : '')} href="#/reglages">
           <Settings size={24} strokeWidth={2.1} />
           <span>Réglages</span>

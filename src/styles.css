@@ -18,6 +18,7 @@
   --verre: linear-gradient(180deg, rgba(255, 255, 255, .66), rgba(255, 255, 255, .42));
   --verre-ombre: inset 0 0 0 .5px rgba(255, 255, 255, .8), inset 1px 1.5px 1px -.5px #fff, inset -1px -1.5px 1px -.5px rgba(255, 255, 255, .85), inset 0 -6px 14px -8px rgba(255, 255, 255, .9), 0 0 0 .5px rgba(0, 0, 0, .07), 0 2px 6px rgba(0, 0, 0, .06), 0 10px 30px rgba(0, 0, 0, .13);
   --bulle: rgba(118, 118, 128, .16);
+  --eclat: rgba(255, 255, 255, .55); --arete: rgba(255, 255, 255, .75); --arete-vive: rgba(255, 255, 255, .95);
   --chart-bar: #a2622a;
   --ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   --rond: ui-rounded, 'SF Pro Rounded', 'Inter', -apple-system, system-ui, sans-serif;
@@ -36,6 +37,7 @@
     --verre: linear-gradient(180deg, rgba(70, 70, 76, .58), rgba(38, 38, 42, .5));
     --verre-ombre: inset 0 0 0 .5px rgba(255, 255, 255, .16), inset 1px 1.5px 1px -.5px rgba(255, 255, 255, .5), inset -1px -1.5px 1px -.5px rgba(255, 255, 255, .28), 0 0 0 .5px rgba(0, 0, 0, .5), 0 10px 30px rgba(0, 0, 0, .5);
     --bulle: rgba(255, 255, 255, .15);
+    --eclat: rgba(255, 255, 255, .1); --arete: rgba(255, 255, 255, .16); --arete-vive: rgba(255, 255, 255, .5);
     --chart-bar: #c07a3c;
   }
 }
@@ -342,17 +344,27 @@ textarea { width: 100%; min-height: 52px; border: 0; background: none; color: va
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px max(14px, calc(env(safe-area-inset-bottom) - 8px)); pointer-events: none; transition: transform .4s var(--ios), opacity .25s; }
 .tabs > :not(svg) { pointer-events: auto; }
 .tabs.cachee { transform: translateY(130%); opacity: 0; visibility: hidden; transition: transform .4s var(--ios), opacity .25s, visibility 0s .4s; }
-.capsule { position: relative; flex: 1; max-width: 440px; display: flex; height: 62px; padding: 4px; border-radius: 31px; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .3s var(--ressort); }
-.capsule.glisse { transform: scale(1.025); }
+.capsule { position: relative; flex: 1; max-width: 440px; display: flex; height: 62px; padding: 4px; border-radius: 31px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; will-change: transform; }
 .tab { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 600; letter-spacing: 0; transition: color .2s; }
-.tab svg { transition: transform .3s var(--ressort); }
 .tab.on { color: var(--tint); }
-.bulle { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 27px; background: var(--bulle); transform: translateX(calc(100% * var(--i))); transition: transform .42s var(--ressort), opacity .2s, box-shadow .2s, background .2s; }
-.bulle.vide { opacity: 0; }
-/* pendant le glissé, la bulle devient une goutte de verre qui grossit ce qu'elle survole */
-.glisse .bulle { top: -4px; bottom: -4px; background: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, .16)); box-shadow: var(--verre-ombre); border-radius: 35px; transition: transform .08s linear, top .2s, bottom .2s; }
-@media (prefers-color-scheme: dark) { .glisse .bulle { background: linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, .08)); } }
-.glisse .tab.on svg { transform: scale(1.18); }
+.rangee { position: relative; flex: 1; }
+.onglets { display: flex; height: 100%; }
+@media (max-width: 959px) { .onglets .tab.on { color: inherit; } } /* la couleur vient de la lentille */
+/* La lentille : pastille au repos, goutte de verre quand elle est soulevée (--h de 0 à 1, posé par lentille.ts) */
+@property --h { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --reflet { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+.lentille { position: absolute; z-index: 2; top: 0; left: 0; border-radius: 99px; pointer-events: none; will-change: transform, width, height; contain: layout style; transition: opacity .2s;
+  box-shadow: 0 calc(var(--h) * 12px) calc(var(--h) * 26px) -8px rgba(0, 0, 0, calc(var(--h) * .38)); }
+.lentille.vide { opacity: 0; }
+.goutte { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; isolation: isolate; }
+.fond, .lisere { position: absolute; inset: 0; border-radius: inherit; }
+.fond { background: var(--bulle); }
+.lisere { opacity: 0;
+  background: radial-gradient(70% 55% at var(--reflet) 0%, var(--eclat), transparent 60%), radial-gradient(60% 45% at calc(100% - var(--reflet)) 108%, var(--eclat), transparent 62%);
+  box-shadow: inset 0 0 0 1px var(--arete), inset 1.5px 2px 1.5px -.5px var(--arete-vive), inset -1.5px -2px 1.5px -.5px var(--arete-vive),
+    inset 9px 0 12px -9px color-mix(in srgb, var(--tint) 50%, transparent), inset -9px 0 12px -9px rgba(90, 170, 255, .45); }
+.bande { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.copie { position: absolute; top: 0; left: 0; width: var(--l); height: var(--ht); display: flex; color: var(--tint); transform-origin: 0 0; }
 .plus { width: 62px; height: 62px; flex: none; border-radius: 31px; display: grid; place-items: center; transition: transform .3s var(--ressort); }
 .plus:active { transform: scale(1.12); }
 .plus span, .brand, .cote { display: none; }
@@ -415,7 +427,9 @@ textarea { width: 100%; min-height: 52px; border: 0; background: none; color: va
   .pills { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; }
   .tabs, .tabs.cachee { inset: 14px auto 14px 14px; width: 236px; flex-direction: column; align-items: stretch; padding: 0; transform: none; opacity: 1; visibility: visible; }
   .capsule { flex: 1; max-width: none; height: auto; flex-direction: column; gap: 3px; padding: 14px 12px; border-radius: 30px; background: var(--card); }
-  .bulle { display: none; }
+  .lentille { display: none; }
+  .rangee { flex: none; }
+  .onglets { flex-direction: column; gap: 3px; }
   .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; font: 700 20px var(--rond); letter-spacing: -.02em; }
   .brand img { width: 36px; height: 36px; border-radius: 9px; }
   .tab { flex: none; flex-direction: row; justify-content: flex-start; gap: 13px; min-height: 46px; padding: 0 13px; border-radius: 23px; font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
