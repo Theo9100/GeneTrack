@@ -87,7 +87,7 @@ main { max-width: 700px; margin: 0 auto; padding: 0 16px calc(var(--barre) + 20p
 .large h1 { font-size: 34px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; }
 .large h1.nom-long { font-size: 27px; overflow-wrap: anywhere; }
 .onglet .large { margin-top: -54px; min-height: 48px; padding-right: 64px; position: relative; z-index: 7; pointer-events: none; }
-.onglet .bar { margin-bottom: 0; }
+.onglet .bar { min-height: calc(60px + env(safe-area-inset-top)); } /* même sans bouton : le titre remonte à sa hauteur */
 .large .sub { color: var(--ink-2); margin-top: 3px; }
 
 .group { margin: 0 0 22px; }
